@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT Product Sale Calculator</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; margin: 0; padding: 20px; }
+        .container { max-width: 900px; margin: auto; display: flex; flex-wrap: wrap; gap: 20px; }
+        .box { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); flex: 1 1 350px; }
+        h2 { font-size: 1.2rem; margin-top: 0; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 0.9rem; color: #555; }
+        input[type="number"], select { width: 100%; padding: 12px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
+        input[type="number"]:focus, select:focus { outline: none; border-color: #007bff; box-shadow: 0 0 0 2px rgba(0,123,255,0.25); }
+
+        /* การ์ด 24 เดือน (บรรทัดแรก) */
+        .main-card { 
+            background: #fff8f8; border: 2px solid #d32f2f; border-radius: 10px; 
+            padding: 25px 10px; text-align: center; position: relative; margin-bottom: 12px; 
+            box-shadow: 0 4px 8px rgba(211,47,47,0.15); 
+        }
+        .main-card .month { font-size: 1.1rem; color: #d32f2f; font-weight: bold; margin-bottom: 5px; }
+        .main-card .amount { font-size: 2.5rem; font-weight: bold; color: #d32f2f; line-height: 1; }
+        .badge { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); background: #d32f2f; color: white; padding: 4px 15px; border-radius: 20px; font-size: 0.9rem; font-weight: bold; white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+
+        /* การ์ดเดือนอื่นๆ (บรรทัดที่สอง) */
+        .grid-others { display: flex; gap: 8px; justify-content: space-between; }
+        .sub-card { 
+            background: #fff; border: 1px solid #ddd; border-radius: 8px; 
+            padding: 12px 5px; text-align: center; flex: 1; 
+        }
+        .sub-card .month { font-size: 0.75rem; color: #777; margin-bottom: 3px; white-space: nowrap; }
+        .sub-card .amount { font-size: 0.95rem; font-weight: bold; color: #555; }
+
+        /* Total Box */
+        .total-box { margin-top: 30px; border-top: 1px dashed #ccc; padding-top: 15px; text-align: center; }
+        .total-box span { font-size: 0.85rem; color: #888; }
+        .total-box .price { font-size: 1.1rem; color: #666; margin: 2px 0; font-weight: normal;}
+        
+        @media (max-width: 500px) {
+            .sub-card { padding: 10px 2px; }
+            .sub-card .month { font-size: 0.7rem; }
+            .sub-card .amount { font-size: 0.85rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="box">
+        <h2>1. ข้อมูลสินค้า & บริการเสริม</h2>
+        
+        <div class="form-group">
+            <label>ประเภทสินค้า 📱💻✨</label>
+            <select id="productType" onchange="updateBrands()">
+                <option value="smartphone">Smart Phone</option>
+                <option value="tablet">Tablet</option>
+                <option value="ipad">iPad</option>
+                <option value="notebook">Notebook</option>
+                <option value="macbook">MacBook</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>แบรนด์สินค้า</label>
+            <select id="brand">
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>ราคาเครื่องเปล่า (บาท)</label>
+            <input type="number" id="devicePrice" placeholder="0" oninput="calculate()">
+        </div>
+        <div class="form-group">
+            <label>อุปกรณ์เสริม (ราคารวม เคส, ฟิล์ม, หูฟัง)</label>
+            <input type="number" id="addonPrice" placeholder="0" oninput="calculate()">
+        </div>
+        <div class="form-group">
+            <label>ความคุ้มครอง/ประกัน (บาท)</label>
+            <input type="number" id="protectPrice" placeholder="0" oninput="calculate()">
+        </div>
+        <div class="form-group">
+            <label>ดอกเบี้ยผ่อนชำระ (% ต่อเดือน)</label>
+            <input type="number" id="interestRate" step="0.01" placeholder="เช่น 0.99" oninput="calculate()">
+        </div>
+    </div>
+
+    <div class="box">
+        <h2>2. ตารางผ่อนชำระ (บาท/เดือน)</h2>
+        
+        <div id="mainInstallment"></div>
+        <div class="grid-others" id="otherInstallments"></div>
+
+        <div class="total-box">
+            <span>( ยอดจัดรวมสุทธิ : <span class="price" id="totalDisplay">0</span> บาท )</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ข้อมูลแบรนด์แยกตามประเภทสินค้า
+    const brandData = {
+        smartphone: [
+            {val: 'apple', text: 'Apple'}, {val: 'samsung', text: 'Samsung'},
+            {val: 'oppo', text: 'OPPO'}, {val: 'vivo', text: 'Vivo'},
+            {val: 'xiaomi', text: 'Xiaomi'}, {val: 'realme', text: 'Realme'},
+            {val: 'other', text: 'อื่นๆ'}
+        ],
+        tablet: [
+            {val: 'apple', text: 'Apple'}, {val: 'samsung', text: 'Samsung'},
+            {val: 'oppo', text: 'OPPO'}, {val: 'vivo', text: 'Vivo'},
+            {val: 'xiaomi', text: 'Xiaomi'}, {val: 'realme', text: 'Realme'},
+            {val: 'other', text: 'อื่นๆ'}
+        ],
+        ipad: [
+            {val: 'apple', text: 'Apple'} // ล็อคให้มีแค่ Apple
+        ],
+        macbook: [
+            {val: 'apple', text: 'Apple'} // ล็อคให้มีแค่ Apple
+        ],
+        notebook: [
+            {val: 'acer', text: 'Acer'}, {val: 'asus', text: 'ASUS'},
+            {val: 'dell', text: 'Dell'}, {val: 'hp', text: 'HP'},
+            {val: 'lenovo', text: 'Lenovo'}, {val: 'msi', text: 'MSI'},
+            {val: 'apple', text: 'Apple'}, {val: 'other', text: 'อื่นๆ'}
+        ]
+    };
+
+    // ฟังก์ชันอัปเดตแบรนด์เมื่อเปลี่ยนประเภทสินค้า
+    function updateBrands() {
+        const type = document.getElementById('productType').value;
+        const brandSelect = document.getElementById('brand');
+        
+        // ล้างตัวเลือกเก่าออกก่อน
+        brandSelect.innerHTML = '';
+        
+        // นำเข้าตัวเลือกใหม่ตามประเภทสินค้าที่เลือก
+        brandData[type].forEach(brand => {
+            let opt = document.createElement('option');
+            opt.value = brand.val;
+            opt.textContent = brand.text;
+            brandSelect.appendChild(opt);
+        });
+    }
+
+    // ฟังก์ชันคำนวณราคาและค่างวด
+    function calculate() {
+        let device = parseFloat(document.getElementById('devicePrice').value) || 0;
+        let addon = parseFloat(document.getElementById('addonPrice').value) || 0;
+        let protect = parseFloat(document.getElementById('protectPrice').value) || 0;
+        let rate = parseFloat(document.getElementById('interestRate').value) || 0;
+
+        let principal = device + addon + protect;
+        
+        document.getElementById('totalDisplay').innerText = principal.toLocaleString('th-TH');
+
+        let months = [10, 12, 18, 24, 36, 48];
+        let mainHtml = '';
+        let otherHtml = '';
+
+        months.forEach(n => {
+            let interestPerMonth = rate / 100;
+            let totalInterest = principal * interestPerMonth * n;
+            let totalPay = principal + totalInterest;
+            let monthlyPay = totalPay / n;
+            let displayAmount = monthlyPay > 0 ? monthlyPay.toLocaleString('th-TH', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '0.00';
+
+            if (n === 24) {
+                mainHtml = `
+                    <div class="main-card">
+                        <div class="badge">ยอดฮิต ⭐</div>
+                        <div class="month">ผ่อน ${n} เดือน</div>
+                        <div class="amount">${displayAmount}</div>
+                    </div>
+                `;
+            } else {
+                otherHtml += `
+                    <div class="sub-card">
+                        <div class="month">${n} เดือน</div>
+                        <div class="amount">${displayAmount}</div>
+                    </div>
+                `;
+            }
+        });
+
+        document.getElementById('mainInstallment').innerHTML = mainHtml;
+        document.getElementById('otherInstallments').innerHTML = otherHtml;
+    }
+
+    // รันครั้งแรกเมื่อโหลดหน้าเว็บ เพื่อตั้งค่าเริ่มต้นให้เป็นของ Smart Phone และแสดงเลข 0
+    updateBrands();
+    calculate();
+</script>
+
+</body>
+</html>
